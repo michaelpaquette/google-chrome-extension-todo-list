@@ -38,6 +38,16 @@ button{cursor:pointer;background:none;border:0}
 #scene svg *{transition:fill 1s ease,opacity 1s ease}
 #overlay{position:fixed;inset:0;z-index:1;background:linear-gradient(180deg,rgba(0,0,0,.18),rgba(0,0,0,.08) 40%,rgba(0,0,0,.38));pointer-events:none}
 
+#quotes{position:fixed;inset:0;z-index:1;pointer-events:none}
+#quotes .q{position:absolute;max-width:min(420px,30vw);padding:14px 18px;border-radius:14px;background:rgba(20,8,2,.55);border:1px solid rgba(255,210,122,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff4dc;font-size:17px;line-height:1.4;text-transform:none;box-shadow:0 10px 30px rgba(0,0,0,.35);transition:opacity .6s ease,transform .6s ease}
+#quotes .q::after{content:"\2014  Chuck Norris facts";display:block;margin-top:6px;font-size:12px;letter-spacing:.06em;color:#ffd27a;opacity:.8}
+#quotes .q.out{opacity:0;transform:translateY(8px)}
+#quotes .q:nth-child(1){left:4%;top:14%}
+#quotes .q:nth-child(2){left:36%;top:6%}
+#quotes .q:nth-child(3){right:4%;top:24%}
+body.docked #quotes{display:flex;flex-direction:column;gap:18px;padding:90px 0 0 4%}
+body.docked #quotes .q{position:static;max-width:min(460px,calc(100vw - 720px))}
+
 /* ---------- Layout ---------- */
 #app{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;align-items:center;padding:20px 24px 64px;overflow-y:auto;transition:padding .35s ease}
 #hero{display:contents;user-select:none}
@@ -317,6 +327,7 @@ body.sb-open #app{padding-left:384px}
 <body>
 <div id="scene"></div>
 <div id="overlay"></div>
+<div id="quotes" aria-hidden="true"></div>
 
 <main id="app">
   <section id="card" aria-label="To-do list">
@@ -455,6 +466,7 @@ body.sb-open #app{padding-left:384px}
 
 <div id="toast" role="status" aria-live="polite"></div>
 
+<script src="chuck.js"></script>
 <script src="app.js"></script>
 <script src="sidebar.js"></script>
 <script src="brief.js"></script>

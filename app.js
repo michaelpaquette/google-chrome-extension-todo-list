@@ -6,7 +6,7 @@ const KEY = 'momentum-todo-v1';
 const DEFAULT = () => ({
   tasks: [],
   cats: [{id:'today',name:'Today'},{id:'work',name:'Work'},{id:'followup',name:'Follow-up'}],
-  theme: 0, auto: true, name: '', h24: false, docked: false,
+  theme: 0, themeV: 2, auto: true, name: '', h24: false, docked: false,
   cat: 'all', status: 'active'
 });
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -15,6 +15,13 @@ function normalize(d) {
   const base = DEFAULT();
   if (!d || typeof d !== 'object') return base;
   const s = Object.assign(base, d);
+  // v2 took Dawn (0), Dusk (3) and Night (4) out of the fixed list: remap older saved indexes
+  if (d.themeV !== 2) {
+    const t = Number(d.theme) || 0;
+    if (t === 0 || t === 3 || t === 4) { s.theme = 0; s.auto = true; }
+    else s.theme = t < 3 ? t - 1 : t - 3;
+    s.themeV = 2;
+  }
   s.cats = Array.isArray(s.cats) ? s.cats.filter(c => c && c.id && typeof c.name === 'string') : base.cats;
   s.tasks = Array.isArray(s.tasks) ? s.tasks.filter(t => t && typeof t.text === 'string').map(t => ({
     id: t.id || uid(), text: t.text, done: !!t.done,
@@ -92,12 +99,24 @@ async function copyText(text) {
 }
 
 /* ================= Themes (offline SVG scenes) ================= */
+const rng = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+// lumpy tree-canopy ridge (closed shape, same form as the default ridges)
+function canopy(seed, base, amp) {
+  const r = rng(seed); let x = 0, d = `M0 ${base}`;
+  while (x < 1440) {
+    const w = 40 + r() * 80, h = amp * (.4 + r() * .6);
+    d += ` Q${(x + w / 2).toFixed(0)} ${(base - h * 2).toFixed(0)} ${(x + w).toFixed(0)} ${(base - r() * amp * .3).toFixed(0)}`;
+    x += w;
+  }
+  return d + ' V900 H0Z';
+}
+// Dawn, Dusk and Night live only inside Auto (see DAY_KEYS), not in the fixed rotation
+const DAWN  = {sky:['#f6a57f','#f4c7a1','#fbe3c5'], sun:'#fff3d6', layers:['#c98b8f','#9a6378','#5d3b57']};
+const DUSK  = {sky:['#2e2a5a','#7b4f8e','#e3878a'], sun:'#ffc7a1', layers:['#6d4a7a','#43305a','#1f1736']};
+const NIGHT = {sky:['#070b1f','#18234a','#33406e'], sun:'#f2f0e1', sunY:200, layers:['#2b3660','#1a2245','#0b1028']};
 const THEMES = [
-  {name:'Dawn',   sky:['#f6a57f','#f4c7a1','#fbe3c5'], sun:'#fff3d6', sunY:470, layers:['#c98b8f','#9a6378','#5d3b57']},
   {name:'Alpine', sky:['#4f86c6','#86b4dc','#cfe3ef'], sun:'#ffffff', sunY:300, layers:['#8aa7c4','#56789c','#2c4766'], snow:true},
   {name:'Forest', sky:['#6e9a8a','#a9c6a8','#e3e6c4'], sun:'#fffbe0', sunY:380, layers:['#6f8f74','#43684f','#20392b']},
-  {name:'Dusk',   sky:['#2e2a5a','#7b4f8e','#e3878a'], sun:'#ffc7a1', sunY:540, layers:['#6d4a7a','#43305a','#1f1736']},
-  {name:'Night',  sky:['#070b1f','#18234a','#33406e'], sun:'#f2f0e1', sunY:200, layers:['#2b3660','#1a2245','#0b1028'], stars:true},
   {name:'Desert', sky:['#e98a5b','#f2b27b','#f7d9a6'], sun:'#fff0c9', sunY:430, layers:['#d08a5c','#a85f3e','#6e3826']},
   {name:'Ocean',  sky:['#1f5f86','#5fa3c4','#bfe0e8'], sun:'#ffffff', sunY:350, layers:['#4f8fae','#2c6c8f','#123f5c'], water:true},
   // dark-mode classics
@@ -116,7 +135,37 @@ const THEMES = [
     glitter:true, palms:'#2a1530'},
   {name:'Daywalker', sky:['#030000','#1f0205','#5c0710'], sun:'#c8101b', sunY:250, layers:['#2a0508','#0d0203','#050101'],
     city:{fill:'#120304', lights:['#ff2a2a','#8a0b10','#d9d9d9'], density:.1}, mid:'M0 700 H1440 V900 H0Z', rain:'#b0101a'},
+  // jungle seen through heat vision: cold sky, warm canopy, hot foreground
+  {name:'Predator', sky:['#0a0630','#1b1a7a','#1f6fa8'], sun:'#fff35a', sunY:360, layers:['#1fb59a','#e8d23a','#e5452a'],
+    far:canopy(31, 520, 60), mid:canopy(47, 640, 55), near:canopy(59, 770, 45)},
+  // night-time future war: steel-blue smoke, fires on the horizon, ruined skyline, red HUD
+  {name:'Terminator', sky:['#04070c','#0e1c2c','#3a2a2e'], sun:'#ff2b1a', sunY:330, layers:['#1b2633','#0f161f','#070a0e'],
+    city:{fill:'#0b1118', lights:['#ff2b1a','#ff2b1a','#9fb3c8'], density:.05}, mid:'M0 700 H1440 V900 H0Z', hud:'#ff2b1a'},
+  // Texas sundown over the mesas, with rotating programmer Chuck Norris facts
+  {name:'Chuck Norris', sky:['#3b1d0f','#a8431c','#f2a34a'], sun:'#ffd27a', sunY:520, layers:['#7a3b22','#4a2416','#1e0f09'],
+    far:'M0 600 L120 600 L150 470 L330 470 L360 600 L700 600 L730 520 L820 515 L850 600 L1100 600 L1125 430 L1300 430 L1330 600 L1440 600 V900 H0Z',
+    quotes:true},
 ];
+/* ---- rotating quotes (themes with quotes:true): three on screen, one swaps every 8 s ---- */
+const quoteBox = {timer: 0, deck: [], slot: 0};
+function nextQuote() {
+  const all = window.CHUCK_QUOTES || [];
+  if (!quoteBox.deck.length) quoteBox.deck = all.map((_, i) => i).sort(() => Math.random() - .5);
+  const shown = [...$('#quotes').children].map(n => n.textContent);
+  let q; do { q = all[quoteBox.deck.pop()]; } while (shown.includes(q) && quoteBox.deck.length);
+  return q || '';
+}
+function setQuotes(on) {
+  const box = $('#quotes');
+  if (!on) { clearInterval(quoteBox.timer); quoteBox.timer = 0; box.replaceChildren(); return; }
+  if (quoteBox.timer) return;
+  box.replaceChildren(); for (let i = 0; i < 3; i++) box.append(el('div', {className: 'q'}, nextQuote()));
+  quoteBox.timer = setInterval(() => {
+    if (document.hidden) return;
+    const n = box.children[quoteBox.slot++ % 3]; n.classList.add('out');
+    setTimeout(() => { n.textContent = nextQuote(); n.classList.remove('out'); }, 650);
+  }, 8000);
+}
 let starsSVG = '';
 (function makeStars() {
   let s = ''; let seed = 7;
@@ -124,7 +173,13 @@ let starsSVG = '';
   for (let i = 0; i < 140; i++) s += `<circle cx="${(r()*1440).toFixed(0)}" cy="${(r()*520).toFixed(0)}" r="${(r()*1.4+.3).toFixed(2)}" fill="#fff" opacity="${(r()*.7+.2).toFixed(2)}"/>`;
   starsSVG = s;
 })();
-const rng = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+function hudSVG(c) {
+  let s = '';
+  for (let y = 0; y < 900; y += 4) s += `<rect y="${y}" width="1440" height="1"/>`;
+  const br = (x, y, sx, sy) => `<path d="M${x} ${y + 60 * sy} V${y} H${x + 60 * sx}"/>`;
+  return `<g fill="${c}" opacity=".06">${s}</g>
+    <g stroke="${c}" stroke-width="2" fill="none" opacity=".35">${br(40, 40, 1, 1)}${br(1400, 40, -1, 1)}${br(40, 860, 1, -1)}${br(1400, 860, -1, -1)}</g>`;
+}
 function citySVG({fill, lights, density = .22}) {
   const r = rng(11); let x = -10, b = '', w = '';
   while (x < 1440) {
@@ -175,17 +230,19 @@ function auroraSVG(cols) {
 /* ---- Auto: the scene follows the day's energy, then settles into Night ---- */
 const hexRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const mixHex = (a, b, f) => '#' + hexRGB(a).map((v, i) => Math.round(v + (hexRGB(b)[i] - v) * f).toString(16).padStart(2, '0')).join('');
-const NIGHT = THEMES[4];
 const kf = (h, name, sky, sun, sunY, layers, starsA = 0) => ({h, name, sky, sun, sunY, layers, starsA});
 const DAY_KEYS = [
   kf(0,    'Night',       NIGHT.sky, NIGHT.sun, NIGHT.sunY, NIGHT.layers, 1),
   kf(4.5,  'Night',       NIGHT.sky, NIGHT.sun, NIGHT.sunY, NIGHT.layers, 1),
-  kf(6.5,  'Dawn',        THEMES[0].sky, THEMES[0].sun, 470, THEMES[0].layers),
+  kf(5.5,  'Blue hour',   ['#0e1a3d','#2c4a7e','#7f9cc4'], '#e6ecf5', 560, ['#4a5f86','#2e3f63','#16213b'], .5),
+  kf(6.5,  'Dawn',        DAWN.sky, DAWN.sun, 470, DAWN.layers),
+  kf(7.75, 'Sunrise',     ['#f08a4b','#f9c26e','#fde9b3'], '#fff6d0', 400, ['#d39a6c','#a46a55','#5e3c40']),
   kf(9,    'Morning',     ['#5b9bd5','#9cc7e6','#e4f0f5'], '#ffffff', 300, ['#93b3c9','#5f86a6','#34536f']),
   kf(12.5, 'Midday',      ['#2f7fc1','#6fb3e0','#cdeaf3'], '#fffdf2', 170, ['#7fb39a','#4f8a6c','#25523d']),
   kf(15.5, 'Afternoon',   ['#5f95c4','#e9c08c','#f7e1b0'], '#fff1c4', 300, ['#b99a74','#8a6a4f','#4f3a2c']),
   kf(18,   'Golden hour', ['#e0785a','#f2a36f','#fbd29a'], '#ffe2b0', 470, ['#b8707a','#8a4a64','#4f2a45']),
-  kf(19.5, 'Dusk',        THEMES[3].sky, THEMES[3].sun, 540, THEMES[3].layers, .35),
+  kf(19.5, 'Dusk',        DUSK.sky, DUSK.sun, 540, DUSK.layers, .35),
+  kf(20.25,'Twilight',    ['#0f1640','#2b2d6e','#5a4f8f'], '#d9d4f0', 600, ['#3e3f78','#262857','#121433'], .7),
   kf(21,   'Night',       NIGHT.sky, NIGHT.sun, NIGHT.sunY, NIGHT.layers, 1),
   kf(24,   'Night',       NIGHT.sky, NIGHT.sun, NIGHT.sunY, NIGHT.layers, 1),
 ];
@@ -245,7 +302,9 @@ function renderScene() {
     <path d="${near_d}" fill="${near}"/>${stroke(2, near_d)}
     ${palms}
     ${t.rain ? rainSVG(t.rain) : ''}
+    ${t.hud ? hudSVG(t.hud) : ''}
   </svg>`;
+  setQuotes(!!t.quotes);
   $('#themeName').textContent = S.auto ? `Auto · ${t.name}` : t.name;
   $('#themeBtn').title = S.auto ? 'follows the time of day — click for fixed backgrounds' : 'next background';
 }
@@ -607,7 +666,7 @@ $('#addCatBtn').addEventListener('click', () => {
 $('#newCat').addEventListener('keydown', e => { if (e.key === 'Enter') $('#addCatBtn').click(); });
 $('#dockBtn').addEventListener('click', () => { S.docked = !S.docked; save(); render(); });
 $('#themeBtn').addEventListener('click', () => {
-  // Auto → Dawn → … → Daywalker → Auto (order follows THEMES)
+  // Auto → Alpine → … → Terminator → Auto (order follows THEMES)
   if (S.auto) { S.auto = false; S.theme = 0; }
   else if (S.theme >= THEMES.length - 1) S.auto = true;
   else S.theme++;
