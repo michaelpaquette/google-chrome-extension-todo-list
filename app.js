@@ -3,10 +3,17 @@
 
 /* ================= State ================= */
 const KEY = 'momentum-todo-v1';
+// must match the names in THEMES, in order (THEMES itself is defined after state loads)
+const THEME_V = 3;
+const THEME_ORDER = ['Alpine','Dracula','Nord','Tokyo Night','High Contrast','Aloha','Daywalker','Predator','Terminator','Chuck Norris'];
+const OLD_THEME_ORDER = {
+  1: ['Dawn','Alpine','Forest','Dusk','Night','Desert','Ocean','Dracula','Nord','Tokyo Night','Darcula','High Contrast','Aloha','Daywalker'],
+  2: ['Alpine','Forest','Desert','Ocean','Dracula','Nord','Tokyo Night','Darcula','High Contrast','Aloha','Daywalker','Predator','Terminator','Chuck Norris'],
+};
 const DEFAULT = () => ({
   tasks: [],
   cats: [{id:'today',name:'Today'},{id:'work',name:'Work'},{id:'followup',name:'Follow-up'}],
-  theme: 0, themeV: 2, auto: true, name: '', h24: false, docked: false,
+  theme: 0, themeV: THEME_V, auto: true, name: '', h24: false, docked: false,
   cat: 'all', status: 'active'
 });
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -15,12 +22,12 @@ function normalize(d) {
   const base = DEFAULT();
   if (!d || typeof d !== 'object') return base;
   const s = Object.assign(base, d);
-  // v2 took Dawn (0), Dusk (3) and Night (4) out of the fixed list: remap older saved indexes
-  if (d.themeV !== 2) {
-    const t = Number(d.theme) || 0;
-    if (t === 0 || t === 3 || t === 4) { s.theme = 0; s.auto = true; }
-    else s.theme = t < 3 ? t - 1 : t - 3;
-    s.themeV = 2;
+  // the fixed theme list changed: remap an older saved index by name (gone → back to Auto)
+  if (d.themeV !== THEME_V) {
+    const old = (OLD_THEME_ORDER[d.themeV] || OLD_THEME_ORDER[1])[Number(d.theme) || 0];
+    const i = THEME_ORDER.indexOf(old);
+    if (i < 0) { s.theme = 0; s.auto = true; } else s.theme = i;
+    s.themeV = THEME_V;
   }
   s.cats = Array.isArray(s.cats) ? s.cats.filter(c => c && c.id && typeof c.name === 'string') : base.cats;
   s.tasks = Array.isArray(s.tasks) ? s.tasks.filter(t => t && typeof t.text === 'string').map(t => ({
@@ -116,16 +123,11 @@ const DUSK  = {sky:['#2e2a5a','#7b4f8e','#e3878a'], sun:'#ffc7a1', layers:['#6d4
 const NIGHT = {sky:['#070b1f','#18234a','#33406e'], sun:'#f2f0e1', sunY:200, layers:['#2b3660','#1a2245','#0b1028']};
 const THEMES = [
   {name:'Alpine', sky:['#4f86c6','#86b4dc','#cfe3ef'], sun:'#ffffff', sunY:300, layers:['#8aa7c4','#56789c','#2c4766'], snow:true},
-  {name:'Forest', sky:['#6e9a8a','#a9c6a8','#e3e6c4'], sun:'#fffbe0', sunY:380, layers:['#6f8f74','#43684f','#20392b']},
-  {name:'Desert', sky:['#e98a5b','#f2b27b','#f7d9a6'], sun:'#fff0c9', sunY:430, layers:['#d08a5c','#a85f3e','#6e3826']},
-  {name:'Ocean',  sky:['#1f5f86','#5fa3c4','#bfe0e8'], sun:'#ffffff', sunY:350, layers:['#4f8fae','#2c6c8f','#123f5c'], water:true},
   // dark-mode classics
   {name:'Dracula', sky:['#191a21','#282a36','#44475a'], sun:'#bd93f9', sunY:220, layers:['#6272a4','#44475a','#21222c'], stars:true},
   {name:'Nord',    sky:['#1f232b','#2e3440','#4c566a'], sun:'#88c0d0', sunY:190, layers:['#5e81ac','#3b4252','#2a2f3a'], stars:true, snow:'#d8dee9', aurora:['#a3be8c','#88c0d0','#b48ead']},
   {name:'Tokyo Night', sky:['#0f0f17','#1a1b26','#414868'], sun:'#c0caf5', sunY:180, layers:['#292e42','#16161e','#1a1b26'], stars:true, water:true,
     city:{fill:'#1f2335', lights:['#e0af68','#7aa2f7','#bb9af7','#7dcfff']}, mid:'M0 700 H1440 V900 H0Z'},
-  {name:'Darcula', sky:['#1e1f22','#2b2b2b','#3c3f41'], sun:'#ffc66d', sunY:220, layers:['#4e5254','#3c3f41','#313335'], stars:true,
-    strokes:['#cc7832','#6a8759','#6897bb']},
   {name:'High Contrast', sky:['#000000','#000000','#000000'], sun:'#ffff00', sunY:210, layers:['#000000','#000000','#000000'], stars:true,
     strokes:['#ffffff','#00ffff','#ffff00'], strokeW:4},
   // fun ones
@@ -135,9 +137,11 @@ const THEMES = [
     glitter:true, palms:'#2a1530'},
   {name:'Daywalker', sky:['#030000','#1f0205','#5c0710'], sun:'#c8101b', sunY:250, layers:['#2a0508','#0d0203','#050101'],
     city:{fill:'#120304', lights:['#ff2a2a','#8a0b10','#d9d9d9'], density:.1}, mid:'M0 700 H1440 V900 H0Z', rain:'#b0101a'},
-  // jungle seen through heat vision: cold sky, warm canopy, hot foreground
-  {name:'Predator', sky:['#0a0630','#1b1a7a','#1f6fa8'], sun:'#fff35a', sunY:360, layers:['#1fb59a','#e8d23a','#e5452a'],
-    far:canopy(31, 520, 60), mid:canopy(47, 640, 55), near:canopy(59, 770, 45)},
+  // steamy jungle: misty canopy, vines, a waterfall, a fallen log over a ravine, a heavy gun left on the bank
+  {name:'Predator', sky:['#0f2a24','#2f5a46','#9bb89a'], sun:'#f4f1d0', sunY:230, layers:['#2b5440','#173a2a','#0b1f15'],
+    far:canopy(31, 520, 70), mid:canopy(47, 620, 60),
+    near:'M0 700 C160 688 320 708 480 700 L545 712 L575 900 H0Z M865 712 L905 700 C1060 690 1260 706 1440 698 V900 H835Z',
+    jungle:true},
   // night-time future war: steel-blue smoke, fires on the horizon, ruined skyline, red HUD
   {name:'Terminator', sky:['#04070c','#0e1c2c','#3a2a2e'], sun:'#ff2b1a', sunY:330, layers:['#1b2633','#0f161f','#070a0e'],
     city:{fill:'#0b1118', lights:['#ff2b1a','#ff2b1a','#9fb3c8'], density:.05}, mid:'M0 700 H1440 V900 H0Z', hud:'#ff2b1a'},
@@ -179,6 +183,60 @@ function hudSVG(c) {
   const br = (x, y, sx, sy) => `<path d="M${x} ${y + 60 * sy} V${y} H${x + 60 * sx}"/>`;
   return `<g fill="${c}" opacity=".06">${s}</g>
     <g stroke="${c}" stroke-width="2" fill="none" opacity=".35">${br(40, 40, 1, 1)}${br(1400, 40, -1, 1)}${br(40, 860, 1, -1)}${br(1400, 860, -1, -1)}</g>`;
+}
+/* ---- Predator jungle pieces (drawn behind and in front of the near ground) ---- */
+function jungleBack() {
+  const r = rng(71); let trunks = '', fall = '';
+  for (const [x, w] of [[90, 46], [300, 30], [430, 22], [1010, 26], [1160, 38], [1360, 52]])
+    trunks += `<path d="M${x} 900 C${x + 8} 600 ${x - 10} 300 ${x + 4} 0 H${x + w} C${x + w - 14} 300 ${x + w + 6} 600 ${x + w + 10} 900Z"/>`;
+  for (let i = 0; i < 26; i++) {
+    const x = 672 + r() * 86, y = 480 + r() * 280, l = 40 + r() * 140;
+    fall += `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${(2 + r() * 4).toFixed(1)}" height="${l.toFixed(0)}" rx="2" opacity="${(r() * .5 + .3).toFixed(2)}"/>`;
+  }
+  return `<g fill="#f4f1d0" opacity=".07"><path d="M980 0 L1080 0 L700 900 L520 900Z"/><path d="M1120 0 L1170 0 L980 900 L880 900Z"/><path d="M820 0 L860 0 L330 900 L240 900Z"/></g>
+    <g fill="#0f2419" opacity=".9">${trunks}</g>
+    <path d="M560 700 C590 600 620 520 650 500 L690 470 L760 476 L800 520 C830 580 850 650 870 700Z" fill="#1d3328"/>
+    <path d="M520 700 L880 700 L860 900 L560 900Z" fill="#061009"/>
+    <rect x="668" y="480" width="96" height="420" fill="#8fb7a8" opacity=".35"/>
+    <g fill="#e2f1ea">${fall}</g>
+    <ellipse cx="716" cy="760" rx="150" ry="40" fill="#e2f1ea" opacity=".28"/>`;
+}
+function jungleFront() {
+  const r = rng(89); let vines = '', ferns = '';
+  for (let i = 0; i < 16; i++) {
+    const x = r() * 1440, l = 120 + r() * 360, sw = (r() - .5) * 60;
+    vines += `<path d="M${x.toFixed(0)} -10 Q${(x + sw).toFixed(0)} ${(l / 2).toFixed(0)} ${(x + sw / 3).toFixed(0)} ${l.toFixed(0)}" stroke="#0b2016" stroke-width="${(2 + r() * 3).toFixed(1)}" fill="none"/>`;
+    for (let y = 30; y < l; y += 34 + r() * 30)
+      vines += `<ellipse cx="${(x + sw * (y / l) * .6 + (r() < .5 ? -9 : 9)).toFixed(0)}" cy="${y.toFixed(0)}" rx="10" ry="4" transform="rotate(${(r() * 60 - 30).toFixed(0)} ${x.toFixed(0)} ${y.toFixed(0)})" fill="#123826"/>`;
+  }
+  const frond = (x, y, a, len) => {
+    let f = ''; const rad = a * Math.PI / 180, ex = x + Math.cos(rad) * len, ey = y + Math.sin(rad) * len;
+    f += `<path d="M${x} ${y} Q${((x + ex) / 2).toFixed(0)} ${((y + ey) / 2 - 40).toFixed(0)} ${ex.toFixed(0)} ${ey.toFixed(0)}" stroke="#12301f" stroke-width="3" fill="none"/>`;
+    for (let k = 1; k < 10; k++) {
+      const px = x + (ex - x) * k / 10, py = y + (ey - y) * k / 10 - Math.sin(Math.PI * k / 10) * 40;
+      f += `<ellipse cx="${px.toFixed(0)}" cy="${(py - 10).toFixed(0)}" rx="${(22 - k).toFixed(0)}" ry="6" transform="rotate(${(a - 60).toFixed(0)} ${px.toFixed(0)} ${py.toFixed(0)})"/><ellipse cx="${px.toFixed(0)}" cy="${(py + 8).toFixed(0)}" rx="${(22 - k).toFixed(0)}" ry="6" transform="rotate(${(a + 60).toFixed(0)} ${px.toFixed(0)} ${py.toFixed(0)})"/>`;
+    }
+    return f;
+  };
+  for (const [x, y, a, len] of [[40, 900, -70, 300], [60, 900, -40, 260], [20, 900, -100, 220], [1400, 900, -110, 300], [1380, 900, -140, 260], [1420, 900, -80, 220]])
+    ferns += frond(x, y, a, len);
+  // fallen log across the ravine
+  const log = `<path d="M440 712 C600 700 780 698 960 696 L962 724 C780 728 600 730 442 738Z" fill="#2a1d12"/>
+    <path d="M450 714 C600 704 780 702 950 700" stroke="#4a3522" stroke-width="4" fill="none" opacity=".8"/>
+    <ellipse cx="961" cy="710" rx="9" ry="14" fill="#5a4129"/><ellipse cx="961" cy="710" rx="4" ry="7" fill="#2a1d12"/>
+    <path d="M620 704 L600 670 L610 668 L630 702Z M820 700 L846 676 L852 682 L832 702Z" fill="#2a1d12"/>`;
+  // heavy machine gun lying on the right bank: barrel, receiver, stock, bipod, ammo belt
+  const gun = `<g fill="#0b0f0c">
+      <rect x="1030" y="676" width="150" height="7" rx="3"/><rect x="1040" y="673" width="60" height="13" rx="4"/>
+      <rect x="1170" y="664" width="84" height="26" rx="4"/><path d="M1254 668 L1320 676 L1322 698 L1254 690Z"/>
+      <path d="M1210 690 L1206 712 L1218 712 L1222 690Z"/><path d="M1062 686 L1046 706 M1062 686 L1078 706" stroke="#0b0f0c" stroke-width="4"/>
+      <rect x="1178" y="690" width="28" height="18" rx="2"/>
+    </g>
+    <rect x="1030" y="677" width="150" height="2" fill="#4a554e" opacity=".8"/><rect x="1172" y="666" width="80" height="3" fill="#4a554e" opacity=".7"/>
+    <g fill="#8a7440">${Array.from({length: 9}, (_, i) => `<rect x="${1150 - i * 9}" y="${694 + Math.sin(i / 2) * 4}" width="4" height="10" rx="2"/>`).join('')}</g>`;
+  return `${log}${gun}
+    <rect y="600" width="1440" height="120" fill="#cfe0d4" opacity=".08"/>
+    ${vines}<g fill="#1a4530">${ferns}</g>`;
 }
 function citySVG({fill, lights, density = .22}) {
   const r = rng(11); let x = -10, b = '', w = '';
@@ -298,9 +356,11 @@ function renderScene() {
     <rect y="400" width="1440" height="300" fill="url(#haze)"/>
     ${t.city ? citySVG(t.city) : ''}
     <path d="${mid_d}" fill="${mid}"/>${stroke(1, mid_d)}
+    ${t.jungle ? jungleBack() : ''}
     ${t.glitter ? glitterSVG(t.sun, 1060) : ''}
     <path d="${near_d}" fill="${near}"/>${stroke(2, near_d)}
     ${palms}
+    ${t.jungle ? jungleFront() : ''}
     ${t.rain ? rainSVG(t.rain) : ''}
     ${t.hud ? hudSVG(t.hud) : ''}
   </svg>`;
