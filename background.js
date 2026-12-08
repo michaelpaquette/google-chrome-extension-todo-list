@@ -20,3 +20,24 @@ chrome.contextMenus.onClicked.addListener((info) => {
     chrome.tabs.create({ url: `chrome://extensions/?id=${chrome.runtime.id}` });
   }
 });
+
+// Pomodoro: the new-tab page sets an alarm named "summit-pomodoro:<mode>"
+// for the moment the running session ends, so the notice arrives even
+// when no summit tab is open.
+const POMO_DONE = {
+  focus: ['Focus session done', 'Nice work. Time for a break.'],
+  short: ['Break over', 'Back to focus.'],
+  long: ['Long break over', 'Back to focus.'],
+};
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (!alarm.name.startsWith('summit-pomodoro:')) return;
+  const [title, message] = POMO_DONE[alarm.name.split(':')[1]] || POMO_DONE.focus;
+  chrome.notifications.create('summit-pomodoro', {
+    type: 'basic', iconUrl: 'icons/icon128.png', title, message, priority: 2,
+  });
+});
+chrome.notifications.onClicked.addListener((id) => {
+  if (id !== 'summit-pomodoro') return;
+  chrome.notifications.clear(id);
+  chrome.tabs.create({ url: chrome.runtime.getURL('newtab.html') });
+});

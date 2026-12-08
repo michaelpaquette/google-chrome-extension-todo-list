@@ -16,6 +16,7 @@ No accounts, no network requests: everything is stored locally in your browser.
 - **Dock to the side** or keep the list centered.
 - **Backup and restore**: copy or download your data as JSON, and restore it from a file or pasted JSON.
 - **Daily brief**: click **Brief** (or press `]`) to read `summary.md` from the extension folder, rendered as Markdown. A dot on the button means it changed since you last read it. Meant for a scheduled job (e.g. Claude) that writes a fresh summary each morning; see [Daily brief](#daily-brief).
+- **Pomodoro timer**: click the timer button next to the clock (or press `p`) for 25-minute focus sessions with 5-minute breaks and a 15-minute long break every 4 sessions (all adjustable under *settings*). Pick the task you're working on, see today's count, and get a chime plus a Chrome notification when a session ends, even if no tab is open. The timer keeps running across new tabs, shows its countdown on the button and in the tab title, and stays on screen in clean view.
 - **Syncs across open tabs**: changes made in one new tab show up in the others.
 
 ## Install
@@ -41,6 +42,7 @@ Clicking the extension's toolbar icon also opens the list in a new tab. To switc
 | `Delete` / `Backspace` | Delete the focused task |
 | `[` | Toggle the weather & stocks sidebar |
 | `]` | Open the daily brief |
+| `p` | Open or close the Pomodoro timer |
 | `Esc` | Cancel editing or close a panel |
 
 Tasks can also be reordered by drag and drop.
@@ -63,7 +65,8 @@ Add `?hour=` to the page URL to preview the automatic background at a given hour
 | `newtab.html` | New tab page: markup and styles |
 | `app.js` | All app logic: tasks, categories, scenes, clock, backup |
 | `brief.js` | Daily brief panel: loads and renders `summary.md` |
-| `background.js` | Toolbar icon: opens the page on click, adds the Disable menu item |
+| `pomodoro.js` | Pomodoro timer: sessions, cycle count, settings |
+| `background.js` | Toolbar icon: opens the page on click, adds the Disable menu item; shows the Pomodoro notification |
 | `icons/` | Extension icons |
 
 ## Privacy

@@ -759,7 +759,7 @@ document.addEventListener('keydown', e => {
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName) || a.isContentEditable) return;
   const clean = document.body.classList.contains('clean');
   if (e.key === '\\' || (clean && e.key === 'Escape')) { e.preventDefault(); e.stopImmediatePropagation(); setClean(!clean); }
-  else if (clean && ['[', ']', '/', 'n'].includes(e.key)) { setClean(false); } // other shortcuts bring the page back first
+  else if (clean && ['[', ']', '/', 'n', 'p'].includes(e.key)) { setClean(false); } // other shortcuts bring the page back first
 }, true);
 
 /* backup */
